@@ -1,0 +1,36 @@
+name: UI Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ui-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+      - name: Start Selenium Grid
+        run: |
+          docker-compose up -d selenium-hub ${{ matrix.browser }}
+          sleep 15
+      - name: Run UI Tests
+        run: mvn test -P ui -Denv=ci -Dbrowser=${{ matrix.browser }} -Dheadless=true -Duse.grid=true -Dgrid.url=http://localhost:4444/wd/hub
+      - name: Stop Selenium Grid
+        if: always()
+        run: docker-compose down
+      - name: Upload Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-results-${{ matrix.browser }}
+          path: target/allure-results
